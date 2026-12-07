@@ -19,14 +19,7 @@ pub fn build(b: *std.Build) !void {
         bool,
         "emit-man-pages",
         "Set to true to build man pages. Requires scdoc. Defaults to true if scdoc is found.",
-    ) orelse if (b.findProgram(
-        &[_][]const u8{"scdoc"},
-        &[_][]const u8{},
-    )) |_|
-        true
-    else |err| switch (err) {
-        error.FileNotFound => false,
-    };
+    ) orelse (b.findProgram(.{ .names = &.{"scdoc"} }) != null);
 
     const emit_bench = b.option(
         bool,
@@ -87,18 +80,18 @@ pub fn build(b: *std.Build) !void {
 
     // pkg-config
     const pc: *Step.InstallFile = pc: {
-        const file = b.addWriteFile("libxev.pc", b.fmt(
-            \\prefix={s}
-            \\includedir=${{prefix}}/include
-            \\libdir=${{prefix}}/lib
+        const file = b.addWriteFile("libxev.pc",
+            \\prefix=${pcfiledir}/../..
+            \\includedir=${prefix}/include
+            \\libdir=${prefix}/lib
             \\
             \\Name: libxev
             \\URL: https://github.com/mitchellh/libxev
             \\Description: High-performance, cross-platform event loop
             \\Version: 0.1.0
-            \\Cflags: -I${{includedir}}
-            \\Libs: -L${{libdir}} -lxev
-        , .{b.install_prefix}));
+            \\Cflags: -I${includedir}
+            \\Libs: -L${libdir} -lxev
+        );
         break :pc b.addInstallFileWithDir(
             file.getDirectory().path(b, "libxev.pc"),
             .prefix,
@@ -179,10 +172,7 @@ fn buildBenchmarks(
 
     var dir = try std.Io.Dir.cwd().openDir(
         io,
-        try b.build_root.join(
-            b.allocator,
-            &.{ "src", "bench" },
-        ),
+        try b.root.joinString(b.allocator, "src/bench"),
         .{ .iterate = true },
     );
     defer dir.close(io);
@@ -210,7 +200,7 @@ fn buildBenchmarks(
                     .{entry.name},
                 )),
                 .target = target,
-                .optimize = .ReleaseFast, // benchmarks are always release fast
+                .optimize = .fast, // benchmarks are always release fast
             }),
         });
         exe.root_module.addImport("xev", b.modules.get("xev").?);
@@ -225,7 +215,7 @@ fn buildBenchmarks(
 fn buildExamples(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.builtin.Optimize,
     c_lib_: ?*Step.Compile,
 ) ![]const *Step.Compile {
     const io = b.graph.io;
@@ -235,10 +225,7 @@ fn buildExamples(
 
     var dir = try std.Io.Dir.cwd().openDir(
         io,
-        try b.build_root.join(
-            b.allocator,
-            &.{"examples"},
-        ),
+        try b.root.joinString(b.allocator, "examples"),
         .{ .iterate = true },
     );
     defer dir.close(io);
@@ -315,7 +302,7 @@ fn manPages(b: *std.Build) ![]const *Step {
 
     var dir = try std.Io.Dir.cwd().openDir(
         io,
-        try b.build_root.join(b.allocator, &.{"docs"}),
+        try b.root.joinString(b.allocator, "docs"),
         .{ .iterate = true },
     );
     defer dir.close(io);
