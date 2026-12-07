@@ -79,7 +79,7 @@ jobs:
           zig build -Demit-example -Demit-bench --summary all
 
   test-aarch64-macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
     - name: Checkout code
       uses: actions/checkout@v6
