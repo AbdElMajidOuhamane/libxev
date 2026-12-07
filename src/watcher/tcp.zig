@@ -520,11 +520,11 @@ fn TCPTests(comptime xev: type, comptime Impl: type) type {
         test "TCP: Stream decls" {
             if (!@hasDecl(Impl, "S")) return;
             const Stream = Impl.S;
-            inline for (@typeInfo(Stream).@"struct".decls) |decl| {
-                const Decl = @TypeOf(@field(Stream, decl.name));
+            inline for (@typeInfo(Stream).@"struct".decl_names) |decl_name| {
+                const Decl = @TypeOf(@field(Stream, decl_name));
                 if (Decl == void) continue;
-                if (!@hasDecl(Impl, decl.name)) {
-                    @compileError("missing decl: " ++ decl.name);
+                if (!@hasDecl(Impl, decl_name)) {
+                    @compileError("missing decl: " ++ decl_name);
                 }
             }
         }
@@ -809,7 +809,9 @@ fn TCPTests(comptime xev: type, comptime Impl: type) type {
                 &std.mem.toBytes(@as(c_int, 8192)),
             );
 
-            const send_buf = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 } ** 100_000;
+            const send_buf_len = 1_000_000;
+            var send_buf: [send_buf_len]u8 = undefined;
+            for (&send_buf, 0..) |*b, idx| b.* = @intCast((idx + 1) % 10);
             var sent_unqueued: usize = 0;
 
             // First we try to send the whole 1MB buffer in one write operation, this _should_ result
@@ -872,7 +874,7 @@ fn TCPTests(comptime xev: type, comptime Impl: type) type {
                 loop: *xev.Loop,
                 conn: Impl,
                 completion: xev.Completion = .{},
-                buf: [send_buf.len]u8 = undefined,
+                buf: [send_buf_len]u8 = undefined,
                 bytes_read: usize = 0,
 
                 pub fn read(receiver: *@This()) void {
@@ -896,7 +898,7 @@ fn TCPTests(comptime xev: type, comptime Impl: type) type {
                     const n_bytes = r catch unreachable;
 
                     receiver.bytes_read += n_bytes;
-                    if (receiver.bytes_read < send_buf.len) {
+                    if (receiver.bytes_read < send_buf_len) {
                         receiver.read();
                     }
 
